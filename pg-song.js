@@ -26,6 +26,16 @@ const SUPABASE_URL = "https://kqgnpryubgdtmtcjtasi.supabase.co";
     return res.json();
   }
 
+  // Count a play/view only once per device, so refreshing or replaying doesn't inflate the number.
+  function countViewOnce(id) {
+    try {
+      const k = "mgh_viewed_" + id;
+      if (localStorage.getItem(k)) return;
+      localStorage.setItem(k, "1");
+    } catch (e) {}
+    supabaseRpc("increment_views", { row_id: id });
+  }
+
   async function supabaseRpc(fn, args) {
     const url = `${SUPABASE_URL}/rest/v1/rpc/${fn}`;
     const res = await fetch(url, {
@@ -345,7 +355,7 @@ function setSeo(title, desc, page, id) {
         playBtn.innerHTML = ICON_PAUSE;
         if (!hasCountedPlay) {
           hasCountedPlay = true;
-          supabaseRpc("increment_views", { row_id: s.id });
+          countViewOnce(s.id);
         }
       });
       audio.addEventListener("pause", () => { playBtn.innerHTML = ICON_STREAM; });
@@ -369,7 +379,7 @@ function setSeo(title, desc, page, id) {
         setTimeout(() => {
           if (!ytCounted && document.activeElement === songFrame) {
             ytCounted = true;
-            supabaseRpc("increment_views", { row_id: s.id });
+            countViewOnce(s.id);
           }
         }, 0);
       });
@@ -378,7 +388,7 @@ function setSeo(title, desc, page, id) {
     const streamBtnEl = document.getElementById("streamBtn");
     if (streamBtnEl) {
       streamBtnEl.addEventListener("click", () => {
-        supabaseRpc("increment_views", { row_id: s.id });
+        countViewOnce(s.id);
         window.open(streamUrl, "_blank", "noopener,noreferrer");
       });
     }

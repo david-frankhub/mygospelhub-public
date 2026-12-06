@@ -26,6 +26,16 @@ const SUPABASE_URL = "https://kqgnpryubgdtmtcjtasi.supabase.co";
     return res.json();
   }
 
+  // Count a play/view only once per device, so refreshing or replaying doesn't inflate the number.
+  function countViewOnce(id) {
+    try {
+      const k = "mgh_viewed_" + id;
+      if (localStorage.getItem(k)) return;
+      localStorage.setItem(k, "1");
+    } catch (e) {}
+    supabaseRpc("increment_views", { row_id: id });
+  }
+
   async function supabaseRpc(fn, args) {
     const url = `${SUPABASE_URL}/rest/v1/rpc/${fn}`;
     const res = await fetch(url, {
@@ -232,7 +242,7 @@ function setSeo(title, desc, page, id) {
       videoEl.addEventListener("play", () => {
         if (!hasCountedView) {
           hasCountedView = true;
-          supabaseRpc("increment_views", { row_id: v.id });
+          countViewOnce(v.id);
         }
       });
     }
@@ -245,7 +255,7 @@ function setSeo(title, desc, page, id) {
         setTimeout(() => {
           if (!counted && document.activeElement === frame) {
             counted = true;
-            supabaseRpc("increment_views", { row_id: v.id });
+            countViewOnce(v.id);
           }
         }, 0);
       });
@@ -253,7 +263,7 @@ function setSeo(title, desc, page, id) {
 
     if (hasExternal && document.getElementById("externalWatchBtn")) {
       document.getElementById("externalWatchBtn").addEventListener("click", () => {
-        supabaseRpc("increment_views", { row_id: v.id });
+        countViewOnce(v.id);
         window.open(externalUrl, "_blank", "noopener,noreferrer");
       });
     }
