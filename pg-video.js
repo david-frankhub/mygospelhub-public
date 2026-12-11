@@ -187,7 +187,7 @@ function setSeo(title, desc, page, id) {
         <div class="video-player">
           <iframe id="videoFrame" src="${escapeHtml(embedSrc)}" title="${escapeHtml(v.title)}" style="width:100%;height:100%;border:0;display:block;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>
         </div>
-        <p style="font-size:12px;color:var(--text-dim);margin:-10px 0 18px;">Video not loading? <a href="${escapeHtml(externalUrl)}" target="_blank" rel="noopener" style="color:var(--gold);">Open it on ${embedSrc.includes("vimeo") ? "Vimeo" : "YouTube"}</a></p>
+        <p style="font-size:12px;color:var(--text-dim);margin:-10px 0 18px;">Video not loading? <a id="extOpenLink" href="${escapeHtml(externalUrl)}" target="_blank" rel="noopener" style="color:var(--gold);">Open it on ${embedSrc.includes("vimeo") ? "Vimeo" : "YouTube"}</a></p>
       ` : ""}
 
       <div class="stats-row">
@@ -267,6 +267,9 @@ function setSeo(title, desc, page, id) {
         window.open(externalUrl, "_blank", "noopener,noreferrer");
       });
     }
+
+    const extLink = document.getElementById("extOpenLink");
+    if (extLink) extLink.addEventListener("click", () => countViewOnce(v.id));
 
     const downloadBtn = document.getElementById("downloadBtn");
     if (downloadBtn) {

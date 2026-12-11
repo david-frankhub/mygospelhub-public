@@ -393,6 +393,11 @@ function setSeo(title, desc, page, id) {
       });
     }
 
+    // Tapping Spotify / Audiomack / YouTube / Stream-everywhere counts one play (once per phone)
+    document.querySelectorAll(".platforms a").forEach(a => {
+      a.addEventListener("click", () => countViewOnce(s.id));
+    });
+
     const downloadBtn = document.getElementById("downloadBtn");
     if (downloadBtn) {
       downloadBtn.addEventListener("click", async () => {
