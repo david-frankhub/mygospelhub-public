@@ -39,3 +39,17 @@
     window.location.href = el.getAttribute("data-href");
   });
 })();
+
+/* Google Analytics (GA4, ID G-LZRYS7P99E) - loads on every page that uses cdn.js */
+(function () {
+  if (window.__mghGa) return;
+  window.__mghGa = true;
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = function () { window.dataLayer.push(arguments); };
+  window.gtag("js", new Date());
+  window.gtag("config", "G-LZRYS7P99E");
+  var s = document.createElement("script");
+  s.async = true;
+  s.src = "https://www.googletagmanager.com/gtag/js?id=G-LZRYS7P99E";
+  (document.head || document.documentElement).appendChild(s);
+})();
