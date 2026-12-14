@@ -503,16 +503,21 @@ async function fbPost(request, env) {
 }
 
 // ---------- Security headers (added to every response) ----------
-// NOTE: if you add Google AdSense or analytics later, their domains must be added to the CSP below.
+// Google Analytics (G-LZRYS7P99E) and Google AdSense are allowed below. Everything else stays blocked.
+const GA_SCRIPT = "https://www.googletagmanager.com";
+const GA_CONNECT = "https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://stats.g.doubleclick.net";
+const ADS_SCRIPT = "https://pagead2.googlesyndication.com https://partner.googleadservices.com https://tpc.googlesyndication.com https://www.googletagservices.com https://*.adtrafficquality.google";
+const ADS_CONNECT = "https://pagead2.googlesyndication.com https://*.adtrafficquality.google https://*.google.com https://googleads.g.doubleclick.net";
+const ADS_FRAME = "https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://*.google.com https://*.adtrafficquality.google";
 const CSP = [
   "default-src 'self'",
-  "script-src 'self'",
+  "script-src 'self' " + GA_SCRIPT + " " + ADS_SCRIPT,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: https:",
-  "connect-src 'self' https://kqgnpryubgdtmtcjtasi.supabase.co wss://kqgnpryubgdtmtcjtasi.supabase.co",
-  "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com",
+  "connect-src 'self' https://kqgnpryubgdtmtcjtasi.supabase.co wss://kqgnpryubgdtmtcjtasi.supabase.co " + GA_CONNECT + " " + ADS_CONNECT,
+  "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com " + ADS_FRAME,
   "object-src 'none'",
   "base-uri 'self'",
   "frame-ancestors 'self'",
@@ -574,4 +579,4 @@ export default {
   scheduled: handler.scheduled,
   async fetch(request, env, ctx) { return withSecurity(await handler.fetch(request, env, ctx)); },
 };
-// redeploy 2026-11-21
+// redeploy 2026-12-14 (CSP: Google Analytics + AdSense)
