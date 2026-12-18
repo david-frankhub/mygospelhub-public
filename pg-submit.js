@@ -3,6 +3,13 @@ const SUPABASE_URL = "https://kqgnpryubgdtmtcjtasi.supabase.co";
   const ADMIN_WHATSAPP = "2348123530801";
 
   let currentType = "song";
+  const PRICES = { song: 5000, video: 10000, gist: 3000 };
+  const TYPE_NAMES = { song: "Song", video: "Video", gist: "News" };
+  const naira = (n) => "\u20A6" + n.toLocaleString("en-US");
+  function updatePrice() {
+    document.getElementById("priceType").textContent = TYPE_NAMES[currentType];
+    document.getElementById("priceAmt").textContent = naira(PRICES[currentType]);
+  }
 
   document.querySelectorAll(".type-chip").forEach(chip => {
     chip.addEventListener("click", () => {
@@ -20,6 +27,7 @@ const SUPABASE_URL = "https://kqgnpryubgdtmtcjtasi.supabase.co";
     document.getElementById("mediaFileField").style.display = isGist ? "none" : "block";
     document.getElementById("lyricsField").style.display = currentType === "song" ? "block" : "none";
     document.getElementById("mediaLabel").textContent = currentType === "video" ? "Video file *" : "Audio file *";
+    updatePrice();
   }
 
   document.getElementById("f_cover").addEventListener("change", e => {
@@ -155,7 +163,9 @@ const SUPABASE_URL = "https://kqgnpryubgdtmtcjtasi.supabase.co";
 
       if (!res.ok) { const t = await res.text().catch(() => ""); throw new Error(`Saving submission failed (${res.status}): ${t.slice(0, 200)}`); }
 
-      const waText = encodeURIComponent(`Hello MyGospelHub, I just submitted "${title}" (${currentType}). Please review and publish.`);
+      const amount = naira(PRICES[currentType]);
+      document.getElementById("payAmount").textContent = amount;
+      const waText = encodeURIComponent(`Hello MyGospelHub, I just submitted "${title}" (${TYPE_NAMES[currentType]}) by ${name}. I have paid ${amount} to Opay (8123530801). Here is my payment screenshot.`);
       document.getElementById("waLink").href = `https://wa.me/${ADMIN_WHATSAPP}?text=${waText}`;
 
       document.getElementById("formView").style.display = "none";
@@ -168,4 +178,11 @@ const SUPABASE_URL = "https://kqgnpryubgdtmtcjtasi.supabase.co";
       btn.disabled = false;
       btn.textContent = "Submit";
     }
+  });
+
+  document.getElementById("copyAcct").addEventListener("click", async (e) => {
+    const b = e.currentTarget, num = document.getElementById("acctNum").textContent.trim();
+    try { await navigator.clipboard.writeText(num); b.textContent = "Copied \u2713"; }
+    catch (err) { b.textContent = "Account number: " + num; }
+    setTimeout(() => { b.textContent = "Copy account number"; }, 2000);
   });
