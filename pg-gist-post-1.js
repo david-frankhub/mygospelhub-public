@@ -40,6 +40,16 @@ const SUPABASE_URL = "https://kqgnpryubgdtmtcjtasi.supabase.co";
     return res.ok;
   }
 
+  // Count a read only once per device, so refreshing or reopening doesn't inflate the number.
+  function countReadOnce(id) {
+    try {
+      const k = "mgh_read_" + id;
+      if (localStorage.getItem(k)) return;
+      localStorage.setItem(k, "1");
+    } catch (e) {}
+    supabaseRpc("increment_gist_reads", { row_id: id });
+  }
+
   function escapeHtml(str) {
     const div = document.createElement("div");
     div.textContent = str || "";
@@ -401,7 +411,7 @@ function setSeo(title, desc, page, id) {
         return;
       }
       renderArticle(results[0]);
-      supabaseRpc("increment_gist_reads", { row_id: results[0].id }); // count the visit as a read
+      countReadOnce(results[0].id); // count one read per device
     } catch (e) {
       renderNotFound();
     }
