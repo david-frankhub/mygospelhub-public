@@ -502,6 +502,51 @@ async function fbPost(request, env) {
   return aiJson(request, { id: d.post_id || d.id });
 }
 
+// ---------- Post to the Instagram account (admin only): cover photo + caption ----------
+// Uses the same Facebook Page token. The Instagram account must be Business/Creator and linked to the Page.
+// Instagram captions cannot hold clickable links, so links are removed and "link in bio" is added.
+async function igPost(request, env) {
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: aiCors(request) });
+  if (request.method !== "POST") return aiJson(request, { error: "Method not allowed" }, 405);
+  const who = await aiAdmin(request, env);
+  if (who instanceof Response) return who;
+  const token = env.IG_TOKEN || env.FB_PAGE_TOKEN;
+  if (!token || (!env.IG_USER_ID && !env.FB_PAGE_ID)) return aiJson(request, { error: "Instagram is not set up yet (FB_PAGE_ID and FB_PAGE_TOKEN missing on the Worker)." }, 503);
+  let b; try { b = await request.json(); } catch { return aiJson(request, { error: "Bad request" }, 400); }
+  let caption = String(b.message || "").trim();
+  const image = String(b.image_url || "");
+  if (caption.length < 10) return aiJson(request, { error: "Write the caption first." }, 400);
+  if (!image.startsWith(SUPABASE_URL + "/storage/") && !image.startsWith("https://mygospelhub.com.ng/")) return aiJson(request, { error: "This article needs a cover image from MyGospelHub first." }, 400);
+  const hadLink = /https?:\/\/\S+/i.test(caption);
+  caption = caption.replace(/https?:\/\/\S+/gi, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  if (hadLink) caption += "\n\nRead the full story: link in bio (mygospelhub.com.ng)";
+  caption = caption.slice(0, 2200);
+
+  let igId = env.IG_USER_ID;
+  if (!igId) {
+    const r0 = await fetch(`https://graph.facebook.com/${FB_GRAPH}/${encodeURIComponent(env.FB_PAGE_ID)}?fields=instagram_business_account&access_token=${encodeURIComponent(token)}`);
+    const d0 = await r0.json().catch(() => ({}));
+    if (d0.error) return aiJson(request, { error: "Instagram lookup said: " + d0.error.message }, 502);
+    igId = d0.instagram_business_account && d0.instagram_business_account.id;
+    if (!igId) return aiJson(request, { error: "No Instagram account is linked to your Facebook Page yet. Link a Business or Creator Instagram account to the Page first." }, 400);
+  }
+  const mk = await fetch(`https://graph.facebook.com/${FB_GRAPH}/${encodeURIComponent(igId)}/media`, { method: "POST", body: new URLSearchParams({ image_url: image, caption, access_token: token }) });
+  const m = await mk.json().catch(() => ({}));
+  if (!mk.ok || m.error) return aiJson(request, { error: "Instagram said: " + (m.error?.error_user_msg || m.error?.message || mk.status) }, 502);
+  // Wait until Instagram has fetched the image (usually instant).
+  for (let i = 0; i < 6; i++) {
+    const st = await fetch(`https://graph.facebook.com/${FB_GRAPH}/${encodeURIComponent(m.id)}?fields=status_code&access_token=${encodeURIComponent(token)}`);
+    const sd = await st.json().catch(() => ({}));
+    if (sd.status_code === "FINISHED") break;
+    if (sd.status_code === "ERROR" || sd.status_code === "EXPIRED") return aiJson(request, { error: "Instagram could not use this image. Use a JPEG cover that opens in a browser." }, 502);
+    await new Promise(r => setTimeout(r, 1500));
+  }
+  const pub = await fetch(`https://graph.facebook.com/${FB_GRAPH}/${encodeURIComponent(igId)}/media_publish`, { method: "POST", body: new URLSearchParams({ creation_id: m.id, access_token: token }) });
+  const p = await pub.json().catch(() => ({}));
+  if (!pub.ok || p.error) return aiJson(request, { error: "Instagram said: " + (p.error?.error_user_msg || p.error?.message || pub.status) }, 502);
+  return aiJson(request, { id: p.id });
+}
+
 // ---------- Security headers (added to every response) ----------
 // Google Analytics (G-LZRYS7P99E) and Google AdSense are allowed below. Everything else stays blocked.
 const GA_SCRIPT = "https://www.googletagmanager.com";
@@ -552,6 +597,10 @@ const handler = {
     if (url.pathname === "/api/ai/draft") return safe(aiDraft);
     if (url.pathname === "/api/ai/fetch-leads") return safe(aiFetchLeads);
     if (url.pathname === "/api/ai/find-links") return safe(aiFindLinks);
+    if (url.pathname === "/api/ig/post") {
+      try { return await igPost(request, env); }
+      catch (e) { return aiJson(request, { error: "Instagram post failed on the server: " + String(e && e.message || e).slice(0, 200) }, 502); }
+    }
     if (url.pathname === "/api/fb/post") {
       try { return await fbPost(request, env); }
       catch (e) { return aiJson(request, { error: "Facebook post failed on the server: " + String(e && e.message || e).slice(0, 200) }, 502); }
