@@ -517,9 +517,8 @@ async function igPost(request, env) {
   const image = String(b.image_url || "");
   if (caption.length < 10) return aiJson(request, { error: "Write the caption first." }, 400);
   if (!image.startsWith(SUPABASE_URL + "/storage/") && !image.startsWith("https://mygospelhub.com.ng/")) return aiJson(request, { error: "This article needs a cover image from MyGospelHub first." }, 400);
-  const hadLink = /https?:\/\/\S+/i.test(caption);
-  caption = caption.replace(/https?:\/\/\S+/gi, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-  if (hadLink) caption += "\n\nRead the full story: link in bio (mygospelhub.com.ng)";
+  // Replace the link in place with "link in bio" (so "Read the full story: <link>" becomes "Read the full story: link in bio").
+  caption = caption.replace(/https?:\/\/\S+/gi, "link in bio").replace(/(link in bio\s*){2,}/gi, "link in bio ").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   caption = caption.slice(0, 2200);
 
   let igId = env.IG_USER_ID;
