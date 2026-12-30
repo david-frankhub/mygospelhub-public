@@ -523,11 +523,11 @@ async function igPost(request, env) {
 
   let igId = env.IG_USER_ID;
   if (!igId) {
-    const r0 = await fetch(`https://graph.facebook.com/${FB_GRAPH}/${encodeURIComponent(env.FB_PAGE_ID)}?fields=instagram_business_account&access_token=${encodeURIComponent(token)}`);
+    const r0 = await fetch(`https://graph.facebook.com/${FB_GRAPH}/${encodeURIComponent(env.FB_PAGE_ID)}?fields=name,instagram_business_account,connected_instagram_account&access_token=${encodeURIComponent(token)}`);
     const d0 = await r0.json().catch(() => ({}));
     if (d0.error) return aiJson(request, { error: "Instagram lookup said: " + d0.error.message }, 502);
-    igId = d0.instagram_business_account && d0.instagram_business_account.id;
-    if (!igId) return aiJson(request, { error: "No Instagram account is linked to your Facebook Page yet. Link a Business or Creator Instagram account to the Page first." }, 400);
+    igId = (d0.instagram_business_account && d0.instagram_business_account.id) || (d0.connected_instagram_account && d0.connected_instagram_account.id);
+    if (!igId) return aiJson(request, { error: "No Instagram account found for Page '" + (d0.name || "?") + "' (id ends " + String(env.FB_PAGE_ID).slice(-4) + ") with the token ending " + String(token).slice(-4) + ". Check that FB_PAGE_TOKEN is the Page token that has the Instagram account." }, 400);
   }
   const mk = await fetch(`https://graph.facebook.com/${FB_GRAPH}/${encodeURIComponent(igId)}/media`, { method: "POST", body: new URLSearchParams({ image_url: image, caption, access_token: token }) });
   const m = await mk.json().catch(() => ({}));
