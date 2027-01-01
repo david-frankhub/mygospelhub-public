@@ -258,6 +258,7 @@ function setSeo(title, desc, page, id) {
           ["Title", s.title, MGH.nameLink(s.title)],
           ["Producer", s.producer],
           ["Genre", s.genre],
+          ["Tags", s.tags, String(s.tags || "").split(",").map(t => t.trim()).filter(Boolean).slice(0, 15).map(t => `<a class="song-tag" href="/tag/${encodeURIComponent(t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60))}" style="display:inline-block;margin:0 6px 6px 0;text-decoration:none">${escapeHtml(t)}</a>`).join("")],
           ["Released", s.year],
           ["Category", s.type || "Audio"],
         ].filter(r => r[1]).map(r => `<div class="detail-row"><div class="detail-label">${r[0]}</div><div class="detail-value">${r[2] || escapeHtml(String(r[1]))}</div></div>`).join("")}

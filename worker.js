@@ -61,7 +61,9 @@ function seoParts(kind, row, canonical) {
     body = `<article class="seo-article"><h1>${esc(row.title)}</h1><p><em>${esc(row.artist)}${row.genre ? " · " + esc(row.genre) : ""}${row.year ? " · " + esc(row.year) : ""}</em></p>${nl2p(row.description)}${row.lyrics ? "<h2>Lyrics</h2>" + nl2p(row.lyrics) : ""}</article>`;
     ld = { "@context": "https://schema.org", "@type": "MusicRecording", name: row.title, byArtist: { "@type": "MusicGroup", name: row.artist || "Unknown" }, image: [image], datePublished: row.created_at, description: desc, url: canonical, genre: row.genre || undefined };
   }
-  return { title, desc, body, image, ld };
+  const kw = String(row.tags || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 15).join(", ");
+  if (kw) { ld.keywords = kw; body = body.replace("</article>", `<p>Tags: ${esc(kw)}</p></article>`); }
+  return { title, desc, body, image, ld, kw };
 }
 
 async function renderPage(kind, request, env, slug, id) {
@@ -87,7 +89,8 @@ async function renderPage(kind, request, env, slug, id) {
 <meta property="og:type" content="${cfg.ogType}">
 <meta property="og:site_name" content="MyGospelHub">
 <meta property="og:image:alt" content="${esc(p.title)}">
-<meta name="twitter:card" content="summary_large_image">
+${p.kw ? `<meta name="keywords" content="${esc(p.kw)}">
+` : ""}<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(p.title)}">
 <meta name="twitter:description" content="${esc(p.desc)}">
 <meta name="twitter:image" content="${esc(p.image)}">
@@ -154,9 +157,39 @@ async function allPages() {
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=1800" } });
 }
 
+// ---------- Tag pages: /tag/<tag> lists every song and video with that tag ----------
+const tagSlug = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+const splitTags = (v) => String(v || "").split(",").map((x) => x.trim()).filter(Boolean);
+
+async function tagPage(url) {
+  const want = tagSlug(decodeURIComponent(url.pathname.replace(/^\/tag\//, "").replace(/\/$/, "")));
+  const e = (v) => String(v || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const rows = want ? (await sbList("content", "id,slug,type,title,artist,cover_url,tags")).filter((r) => splitTags(r.tags).some((t) => tagSlug(t) === want)) : [];
+  const style = "<style>body{background:#0a0a0a;color:#e8e6e1;font-family:system-ui,sans-serif;margin:0}main{max-width:760px;margin:0 auto;padding:24px 16px 60px}h1{font-size:26px;margin:8px 0}a{color:#e8e6e1}.sub{color:#9b978f;margin:0 0 18px}.it{display:flex;gap:12px;align-items:center;padding:10px;border:1px solid #26231c;border-radius:10px;margin:10px 0;text-decoration:none}.it img,.it .ph{width:56px;height:56px;border-radius:8px;object-fit:cover;background:#1a1812;flex:none}.it b{display:block;color:#D9A441}.it span{color:#9b978f;font-size:14px}</style>";
+  if (!rows.length) {
+    const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Tag not found | MyGospelHub</title>${style}</head><body><main><p><a href="/">← MyGospelHub home</a></p><h1>Nothing here yet</h1><p class="sub">No songs or videos have this tag.</p><p><a href="/music">Browse music</a> · <a href="/browse-video">Browse videos</a></p></main></body></html>`;
+    return new Response(html, { status: 404, headers: { "Content-Type": "text/html; charset=utf-8" } });
+  }
+  const label = splitTags(rows[0].tags).find((t) => tagSlug(t) === want) || want;
+  const canonical = `${SITE}/tag/${want}`;
+  const items = rows.map((r) => {
+    const kind = r.type === "Video" ? "video" : "song";
+    return `<a class="it" href="/${kind}/${encodeURIComponent(r.slug || r.id)}">${r.cover_url ? `<img src="${e(r.cover_url)}" alt="" loading="lazy">` : '<div class="ph"></div>'}<div><b>${e(r.title)}</b><span>${e(r.artist)} · ${kind === "video" ? "Video" : "Song"}</span></div></a>`;
+  }).join("");
+  const title = `${label} – Gospel Songs & Videos | MyGospelHub`;
+  const desc = `Listen to ${rows.length} gospel ${rows.length === 1 ? "song or video" : "songs and videos"} tagged "${label}" on MyGospelHub, your home for Nigerian gospel music.`;
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${e(title)}</title>
+<meta name="description" content="${e(desc)}">
+<link rel="canonical" href="${canonical}">
+<meta property="og:title" content="${e(title)}"><meta property="og:description" content="${e(desc)}"><meta property="og:url" content="${canonical}"><meta property="og:type" content="website">
+${style}</head><body><main><p><a href="/">← MyGospelHub home</a></p><h1>${e(label)}</h1><p class="sub">${rows.length} gospel ${rows.length === 1 ? "song or video" : "songs and videos"} tagged "${e(label)}"</p>${items}<p><a href="/music">Browse all music</a> · <a href="/browse-video">Browse videos</a></p></main></body></html>`;
+  return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=900" } });
+}
+
 async function sitemap() {
   const [content, gist] = await Promise.all([
-    sbList("content", "id,slug,type,created_at,artist"),
+    sbList("content", "id,slug,type,created_at,artist,tags"),
     sbList("gist_articles", "id,slug,created_at"),
   ]);
   const day = (iso) => (iso ? `<lastmod>${String(iso).slice(0, 10)}</lastmod>` : "");
@@ -166,6 +199,8 @@ async function sitemap() {
     const kind = c.type === "Video" ? "video" : "song";
     urls.push(`<url><loc>${SITE}/${kind}/${encodeURIComponent(c.slug || c.id)}</loc>${day(c.created_at)}</url>`);
   });
+  const seenTags = new Set();
+  content.forEach((c) => splitTags(c.tags).forEach((t) => { const k = tagSlug(t); if (k && !seenTags.has(k)) { seenTags.add(k); urls.push(`<url><loc>${SITE}/tag/${k}</loc></url>`); } }));
   gist.forEach((g) => urls.push(`<url><loc>${SITE}/gist/${encodeURIComponent(g.slug || g.id)}</loc>${day(g.created_at)}</url>`));
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>`;
   return new Response(xml, { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
@@ -606,6 +641,7 @@ const handler = {
     }
     if (url.pathname === "/sitemap.xml") return sitemap();
     if (url.pathname === "/all") return allPages();
+    if (url.pathname.startsWith("/tag/")) return tagPage(url);
     if (url.pathname.startsWith("/s/")) return storageProxy(request, url);
     const path = url.pathname.replace(/\/$/, "");
     try {
