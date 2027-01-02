@@ -53,3 +53,23 @@
   s.src = "https://www.googletagmanager.com/gtag/js?id=G-LZRYS7P99E";
   (document.head || document.documentElement).appendChild(s);
 })();
+
+/* Footer year: keeps "© 2026" style text on every page up to date automatically. */
+(function(){
+  function fix(){
+    try{
+      var y=String(new Date().getFullYear());
+      var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null);
+      var n;
+      while((n=w.nextNode())){
+        var p=n.parentNode&&n.parentNode.nodeName;
+        if(p==="SCRIPT"||p==="STYLE")continue;
+        if(/(©|&copy;)\s*20\d\d/.test(n.nodeValue)){
+          n.nodeValue=n.nodeValue.replace(/((?:©|&copy;)\s*)20\d\d/g,"$1"+y);
+        }
+      }
+    }catch(e){}
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",fix);else fix();
+  window.addEventListener("load",function(){setTimeout(fix,300);});
+})();
