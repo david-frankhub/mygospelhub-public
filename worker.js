@@ -227,7 +227,7 @@ async function storageProxy(request, url) {
 // ---------- AI Content Studio (admin only, Cloudflare Workers AI, free tier) ----------
 // Swap AI_MODEL to change model; no API key needed (uses the env.AI binding).
 const AI_MODEL = "@cf/google/gemma-4-26b-a4b-it";
-const ADMIN_ORIGINS = ["https://mygospelhub-admin-2n9k-six.vercel.app"];
+const ADMIN_ORIGINS = ["https://admin.mygospelhub.com.ng", "https://mygospelhub-admin-2n9k-six.vercel.app"];
 // Also accept any Vercel address of the admin project (production alias, preview or deployment URLs).
 // Safe: every AI route still requires a signed-in admin token.
 const isAdminOrigin = (o) => !!o && (ADMIN_ORIGINS.includes(o) || /^https:\/\/mygospelhub-admin[a-z0-9-]*\.vercel\.app$/.test(o));
